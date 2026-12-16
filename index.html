@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>X-ray 뷰어 및 병변 어노테이션 도구</title>
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-modal-inert>본문 바로가기</a>
+
+  <!-- 스크린 리더용 상태 알림 영역 (확대 배율, 필터 변경, 측정 결과 등) -->
+  <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="app-header" data-modal-inert>
+    <div class="brand">
+      <img class="brand-logo" width="40" height="40" alt="X-ray 뷰어 로고: 갈비뼈 모양이 그려진 하늘색 사각형"
+           src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2338BDF8'/><path d='M16 5v22M8 9c4 2 12 2 16 0M7 15c5 2 13 2 18 0M8 21c4 2 12 2 16 0' stroke='%230F172A' stroke-width='2.5' fill='none' stroke-linecap='round'/></svg>">
+      <h1>웹 X-ray 뷰어 · 병변 어노테이션 도구</h1>
+    </div>
+    <nav aria-label="주요 작업 메뉴">
+      <ul class="nav-list">
+        <li>
+          <button type="button" id="btn-sample" class="btn btn-secondary">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 10h8M8 14h5"/></svg>
+            <span>샘플 X-ray 불러오기</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" id="btn-help-open" class="btn btn-secondary" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+            <span>단축키 도움말</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" id="btn-save-open" class="btn btn-primary" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg>
+            <span>환자 판독 저장</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content" tabindex="-1" data-modal-inert>
+    <div class="message-area">
+      <p id="status-message" class="message message-ok" role="status"></p>
+      <p id="error-message" class="message message-error" role="alert"></p>
+    </div>
+
+    <div class="layout">
+      <!-- ===================== 뷰어 영역 ===================== -->
+      <section class="card viewer-panel" aria-labelledby="viewer-heading">
+        <h2 id="viewer-heading">X-ray 영상 뷰어</h2>
+
+        <nav class="toolbar" aria-label="뷰어 도구 모음">
+          <div class="tool-group" role="group" aria-label="도구 선택">
+            <button type="button" id="tool-pan" class="btn btn-tool" aria-pressed="true" aria-label="이동 도구 (화면 이동)">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>
+              <span>이동</span>
+            </button>
+            <button type="button" id="tool-ruler" class="btn btn-tool" aria-pressed="false" aria-label="길이 측정 자 도구">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/></svg>
+              <span>측정 자</span>
+            </button>
+            <button type="button" id="tool-box" class="btn btn-tool" aria-pressed="false" aria-label="병변 박스 도구 (병변 영역 박스)">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 4h16v16H4z" stroke-dasharray="3 2"/><path d="M9 12h6M12 9v6"/></svg>
+              <span>병변 박스</span>
+            </button>
+          </div>
+
+          <div class="tool-group" role="group" aria-label="확대 및 축소">
+            <button type="button" id="btn-zoom-out" class="btn btn-tool btn-icon" aria-label="축소">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M16 16l5 5"/></svg>
+            </button>
+            <button type="button" id="btn-zoom-in" class="btn btn-tool btn-icon" aria-label="확대">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M16 16l5 5"/></svg>
+            </button>
+            <button type="button" id="btn-zoom-fit" class="btn btn-tool btn-icon" aria-label="화면 맞춤 (배율 초기화)">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+            <span class="zoom-readout" id="zoom-readout">1.00x</span>
+          </div>
+
+          <div class="tool-group" role="group" aria-label="어노테이션 작업">
+            <button type="button" id="btn-marker" class="btn btn-tool" aria-haspopup="dialog" aria-label="키보드로 가상 병변 마커 추가">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 6v12M6 12h12"/></svg>
+              <span>마커 추가</span>
+            </button>
+            <button type="button" id="btn-undo" class="btn btn-tool" aria-label="실행 취소 (마지막 어노테이션 제거)">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>
+              <span>실행 취소</span>
+            </button>
+            <button type="button" id="btn-clear" class="btn btn-tool btn-danger-outline" aria-haspopup="dialog" aria-label="어노테이션 전체 삭제">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+              <span>전체 삭제</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="canvas-wrap">
+          <canvas id="viewer-canvas" tabindex="0" role="application"
+                  aria-label="X-ray 영상 뷰어 캔버스"
+                  aria-describedby="canvas-help">
+            이 브라우저는 Canvas를 지원하지 않습니다. 최신 브라우저를 사용하세요.
+          </canvas>
+        </div>
+
+        <p class="status-bar">
+          <span id="status-zoom">확대 1.00x</span>
+          <span id="status-cursor">커서: 영상 위로 마우스를 이동하세요</span>
+        </p>
+
+        <p id="canvas-help" class="hint">
+          <strong>키보드 사용법</strong>: Tab으로 캔버스에 이동한 뒤
+          <kbd>+</kbd>/<kbd>-</kbd> 확대·축소, <kbd>방향키</kbd> 화면 이동, <kbd>0</kbd> 화면 맞춤,
+          <kbd>Shift</kbd>+<kbd>방향키</kbd> 가상 커서 이동(<kbd>Ctrl</kbd>+<kbd>Shift</kbd>는 큰 이동),
+          <kbd>Enter</kbd> 시작점/끝점 지정, <kbd>Esc</kbd> 취소.
+          <kbd>V</kbd> 이동 · <kbd>R</kbd> 측정 자 · <kbd>B</kbd> 박스 · <kbd>I</kbd> 반전 · <kbd>M</kbd> 마커 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 실행 취소 · <kbd>?</kbd> 도움말
+          (단축키는 캔버스에 포커스가 있을 때만 동작합니다).
+        </p>
+
+        <div class="controls-grid">
+          <section class="sub-panel" aria-labelledby="filters-heading">
+            <h3 id="filters-heading">영상 처리 필터</h3>
+            <div class="slider-row">
+              <label for="brightness">밝기 (-100 ~ +100)</label>
+              <input type="range" id="brightness" min="-100" max="100" step="1" value="0" aria-valuetext="밝기 0">
+              <output id="brightness-out" for="brightness">0</output>
+            </div>
+            <div class="slider-row">
+              <label for="contrast">명암비 (-100 ~ +100)</label>
+              <input type="range" id="contrast" min="-100" max="100" step="1" value="0" aria-valuetext="명암비 0">
+              <output id="contrast-out" for="contrast">0</output>
+            </div>
+            <div class="button-row">
+              <button type="button" id="btn-invert" class="btn btn-tool" aria-pressed="false" aria-label="색상 반전">
+                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg>
+                <span>반전</span>
+              </button>
+              <button type="button" id="btn-reset-filters" class="btn btn-secondary">필터 초기화</button>
+            </div>
+          </section>
+
+          <section class="sub-panel" aria-labelledby="image-heading">
+            <h3 id="image-heading">영상 불러오기 · 측정 설정</h3>
+            <div class="field">
+              <label for="file-input">X-ray 이미지 파일 (PNG/JPG)</label>
+              <input type="file" id="file-input" accept="image/png,image/jpeg" aria-describedby="file-hint file-error">
+              <p id="file-hint" class="hint">파일을 선택하면 샘플 영상 대신 표시됩니다. 최대 20MB.</p>
+              <p id="file-error" class="field-error" role="alert"></p>
+            </div>
+            <div class="field">
+              <label for="pixel-spacing">픽셀 간격 (mm/픽셀)</label>
+              <input type="number" id="pixel-spacing" min="0.01" max="10" step="0.01" value="0.20" inputmode="decimal"
+                     aria-describedby="pixel-spacing-hint pixel-spacing-error">
+              <p id="pixel-spacing-hint" class="hint">픽셀 거리를 mm로 환산하는 비율입니다. 기본값 0.20.</p>
+              <p id="pixel-spacing-error" class="field-error" role="alert"></p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== 보조 패널 ===================== -->
+      <aside class="side-panel" aria-labelledby="side-heading">
+        <h2 id="side-heading" class="side-title">판독 정보 패널</h2>
+
+        <section class="card" aria-labelledby="ann-heading">
+          <h3 id="ann-heading" tabindex="-1">현재 어노테이션 측정 결과 <span class="count" id="ann-count">(0개)</span></h3>
+          <div class="table-wrap" role="region" aria-labelledby="ann-heading" tabindex="0">
+            <table class="data-table">
+              <caption class="sr-only">현재 영상에 추가된 어노테이션 목록과 측정 결과</caption>
+              <thead>
+                <tr>
+                  <th scope="col">번호</th>
+                  <th scope="col">도구</th>
+                  <th scope="col">병변 이름</th>
+                  <th scope="col">심각도</th>
+                  <th scope="col">측정 결과</th>
+                  <th scope="col">작업</th>
+                </tr>
+              </thead>
+              <tbody id="ann-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="studies-heading">
+          <h3 id="studies-heading" tabindex="-1">저장된 판독 기록</h3>
+          <p class="hint">판독 기록은 이 브라우저의 localStorage에 저장되며 다른 기기나 브라우저와 공유되지 않습니다.</p>
+          <div class="table-wrap" role="region" aria-labelledby="studies-heading" tabindex="0">
+            <table class="data-table">
+              <caption class="sr-only">이 브라우저에 저장된 환자 판독 기록 목록</caption>
+              <thead>
+                <tr>
+                  <th scope="col">번호</th>
+                  <th scope="col">환자</th>
+                  <th scope="col">검사일</th>
+                  <th scope="col">영상 제목</th>
+                  <th scope="col">어노테이션</th>
+                  <th scope="col">작업</th>
+                </tr>
+              </thead>
+              <tbody id="studies-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="app-footer" data-modal-inert>
+    <p>교육용 프로젝트입니다. 샘플 X-ray는 프로그래밍으로 생성한 가상 영상이며 실제 진단에 사용할 수 없습니다.</p>
+  </footer>
+
+  <!-- ===================== 모달: 어노테이션 정보 ===================== -->
+  <div class="modal-backdrop" id="modal-annotation" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="annotation-modal-title" aria-describedby="annotation-modal-desc">
+      <div class="modal-head">
+        <h2 id="annotation-modal-title">병변 어노테이션 정보 입력</h2>
+        <button type="button" class="btn btn-secondary btn-icon" data-modal-close aria-label="닫기">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p id="annotation-modal-desc">측정 결과: <strong id="annotation-modal-measure"></strong></p>
+      <form id="annotation-form" novalidate>
+        <div class="field">
+          <label for="ann-label">병변 이름 <span class="req">* (필수)</span></label>
+          <input type="text" id="ann-label" name="label" required maxlength="60" autocomplete="off"
+                 aria-describedby="ann-label-hint ann-label-error">
+          <p id="ann-label-hint" class="hint">예: 우상엽 결절, 심장 그림자 확대</p>
+          <p id="ann-label-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="ann-severity">심각도 <span class="req">* (필수)</span></label>
+          <select id="ann-severity" name="severity" required aria-describedby="ann-severity-error">
+            <option value="">선택하세요</option>
+            <option value="normal">● 정상</option>
+            <option value="caution">▲ 주의</option>
+            <option value="danger">✖ 위험</option>
+          </select>
+          <p id="ann-severity-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="ann-memo">메모 (선택)</label>
+          <textarea id="ann-memo" name="memo" rows="3" maxlength="500" aria-describedby="ann-memo-hint"></textarea>
+          <p id="ann-memo-hint" class="hint">최대 500자</p>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">어노테이션 추가</button>
+          <button type="button" class="btn btn-secondary" data-modal-close>취소</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== 모달: 환자 판독 저장 ===================== -->
+  <div class="modal-backdrop" id="modal-save" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="save-modal-title" aria-describedby="save-summary">
+      <div class="modal-head">
+        <h2 id="save-modal-title">환자 판독 저장</h2>
+        <button type="button" class="btn btn-secondary btn-icon" data-modal-close aria-label="닫기">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p id="save-summary"></p>
+      <p id="save-form-error" class="field-error" role="alert"></p>
+      <form id="save-form" novalidate>
+        <div class="field">
+          <label for="save-name">환자 이름 <span class="req">* (필수)</span></label>
+          <input type="text" id="save-name" name="patient_name" required maxlength="50" autocomplete="off"
+                 aria-describedby="save-name-error">
+          <p id="save-name-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="save-code">환자 번호 <span class="req">* (필수)</span></label>
+          <input type="text" id="save-code" name="patient_code" required maxlength="20" autocomplete="off"
+                 aria-describedby="save-code-hint save-code-error">
+          <p id="save-code-hint" class="hint">영문과 숫자 조합 4자리 이상. 예: P1024</p>
+          <p id="save-code-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="save-date">검사일 <span class="req">* (필수)</span></label>
+          <input type="date" id="save-date" name="study_date" required aria-describedby="save-date-error">
+          <p id="save-date-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="save-title">영상 제목 <span class="req">* (필수)</span></label>
+          <input type="text" id="save-title" name="image_title" required maxlength="100" autocomplete="off"
+                 aria-describedby="save-title-error">
+          <p id="save-title-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="save-opinion">의사 소견 (선택)</label>
+          <textarea id="save-opinion" name="opinion" rows="4" maxlength="2000" aria-describedby="save-opinion-error"></textarea>
+          <p id="save-opinion-error" class="field-error" role="alert"></p>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary" id="save-submit">저장</button>
+          <button type="button" class="btn btn-secondary" data-modal-close>취소</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== 모달: 확인 ===================== -->
+  <div class="modal-backdrop" id="modal-confirm" hidden>
+    <div class="modal modal-small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h2 id="confirm-title">확인</h2>
+      <p id="confirm-message"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger" id="confirm-ok">확인</button>
+        <button type="button" class="btn btn-secondary" id="confirm-cancel" data-modal-close>취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 모달: 단축키 도움말 ===================== -->
+  <div class="modal-backdrop" id="modal-help" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-head">
+        <h2 id="help-title">키보드 단축키 도움말</h2>
+        <button type="button" class="btn btn-secondary btn-icon" data-modal-close aria-label="닫기">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p>아래 단축키는 <strong>캔버스에 포커스가 있을 때만</strong> 동작합니다. 모든 기능은 마우스 없이 사용할 수 있습니다.</p>
+      <div class="table-wrap" role="region" aria-labelledby="help-title" tabindex="0">
+        <table class="data-table">
+          <caption class="sr-only">캔버스 키보드 단축키 목록</caption>
+          <thead><tr><th scope="col">키</th><th scope="col">동작</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><kbd>+</kbd> / <kbd>-</kbd></th><td>확대 / 축소 (0.5x ~ 5.0x)</td></tr>
+            <tr><th scope="row"><kbd>방향키</kbd></th><td>화면 이동 (누른 방향으로 이동)</td></tr>
+            <tr><th scope="row"><kbd>0</kbd></th><td>화면 맞춤 (배율 초기화)</td></tr>
+            <tr><th scope="row"><kbd>Shift</kbd> + <kbd>방향키</kbd></th><td>가상 커서 10픽셀 이동 (<kbd>Ctrl</kbd> 함께 누르면 50픽셀)</td></tr>
+            <tr><th scope="row"><kbd>Enter</kbd></th><td>측정 자/박스 도구에서 시작점 지정, 다시 누르면 끝점 지정</td></tr>
+            <tr><th scope="row"><kbd>Esc</kbd></th><td>진행 중인 그리기 취소</td></tr>
+            <tr><th scope="row"><kbd>V</kbd> / <kbd>R</kbd> / <kbd>B</kbd></th><td>이동 / 측정 자 / 병변 박스 도구 선택</td></tr>
+            <tr><th scope="row"><kbd>M</kbd></th><td>가상 커서 위치에 병변 마커(박스) 추가</td></tr>
+            <tr><th scope="row"><kbd>I</kbd></th><td>색상 반전 켜기/끄기</td></tr>
+            <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>Z</kbd></th><td>실행 취소</td></tr>
+            <tr><th scope="row"><kbd>?</kbd></th><td>이 도움말 열기</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-modal-close>닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <noscript><p class="message message-error">이 앱은 JavaScript가 필요합니다. 브라우저에서 JavaScript를 활성화하세요.</p></noscript>
+
+  <script src="static/js/sampleXray.js"></script>
+  <script src="static/js/canvasViewer.js"></script>
+  <script src="static/js/storage.js"></script>
+  <script src="static/js/main.js"></script>
+</body>
+</html>
